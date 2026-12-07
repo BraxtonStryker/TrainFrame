@@ -84,7 +84,7 @@ The top bar and the class header stay on screen, so switching tabs never scrolls
   - **Formula sheet**: every formula and definition from the class's files, grouped, with links to the problems that use each one. A formula that appears in several files is shown once.
   - **Search**: text, formulas and problems across the class.
   - **Add files**: drop, pick or paste `.frame` files. Shows the load report with **Copy report for AI**. Dropping a file with the same `@frame` id asks before replacing it.
-- **Problem rail** (from the ECEN 305 page): Formulas, then each problem with its points and a progress bar. It's sticky, and it highlights where you are.
+- **Problem rail** (from the ECEN 305 page): Formulas, then each problem with its points and a progress bar. It's sticky, and it highlights where you are. A grip on its right edge resizes it (down to just the numbers), so the walkthrough can be wider.
 - **Notes box** (from QuizQrusher): one per assignment, saved automatically. **Insert heading** adds the problem and part you're on. **Export** saves the notes as a text or Markdown file.
 - **Calculator** (TI-36X Pro style), a pop-out window you can drag and that every page has:
   - **Basics:** trig and inverse trig, hyperbolic functions, logs, powers, roots, nCr, nPr, !, memory variables, `ans`, scrollable history, deg/rad/grad, and sci/eng/fixed display.

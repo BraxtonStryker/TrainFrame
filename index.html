@@ -261,7 +261,23 @@
   .hits mark{background:var(--accent-soft); color:var(--accent); border-radius:3px}
 
   /* ---------- An open file: problem rail (as in the ECEN 305 page), then the walkthrough. --stick is the height of the sticky bars above it ---------- */
-  .fwrap{max-width:var(--cw); margin:0 auto; padding:22px 64px 120px 20px; display:grid; grid-template-columns:232px minmax(0, 1fr); gap:32px}
+  .fwrap{max-width:var(--cw); margin:0 auto; padding:22px 64px 120px 20px; display:grid; grid-template-columns:min(var(--railw, 232px), 40%) 12px minmax(0, 1fr); gap:10px}
+  /* the rail's width: drag the grip between the rail and the walkthrough (--railw, localStorage trainFrame:railW); at 64px only the numbers show */
+  .rgrip{position:relative; cursor:col-resize; touch-action:none}
+  .rgrip::before{content:""; position:absolute; top:0; bottom:0; left:5px; width:2px; border-radius:1px}
+  .rgrip:hover::before, .rgrip.drag::before, .rgrip:focus-visible::before{background:var(--accent)}
+  .rgrip:focus-visible{outline:none}
+  .rgrip i{position:sticky; top:calc(var(--stick, 0px) + 18px); display:block; width:4px; height:36px; margin:2px 0 0 4px; border-radius:2px; background:var(--line-2)}
+  .rgrip:hover i, .rgrip.drag i, .rgrip:focus-visible i{background:var(--accent)}
+  body.rdrag{cursor:col-resize; user-select:none; -webkit-user-select:none}
+  .fmain{grid-column:3}
+  .rail.hidden ~ .rgrip{display:none}
+  .rail.hidden ~ .fmain{grid-column:1 / -1}
+  @media (min-width:901px){
+    .rail.slim a{grid-template-columns:minmax(0, 1fr); padding:7px 4px; text-align:center}
+    .rail.slim .rn{overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+    .rail.slim .rt, .rail.slim .rp, .rail.slim .rail-h{display:none}
+  }
   .rail{position:sticky; top:calc(var(--stick, 0px) + 16px); align-self:start; max-height:calc(100vh - var(--stick, 0px) - 32px); overflow:auto; display:flex; flex-direction:column; gap:4px; scrollbar-width:thin; padding:2px}
   .rail a{display:grid; grid-template-columns:3.2em minmax(0, 1fr) auto; column-gap:6px; align-items:baseline; padding:7px 10px; border:1px solid var(--line);
     background:var(--surface); border-radius:var(--radius-sm); color:var(--ink); text-decoration:none}
@@ -390,6 +406,8 @@
   .src .l.flash{background:var(--accent-soft)}
   @media (max-width:900px){
     .fwrap{grid-template-columns:minmax(0, 1fr); gap:12px; padding:0 52px 120px 16px}
+    .rgrip{display:none}
+    .fmain{grid-column:auto}
     .rail{position:sticky; top:var(--stick, 0px); z-index:10; flex-direction:row; overflow-x:auto; max-height:none; background:var(--bg); padding:8px 2px; margin:0 -2px}
     .rail a{grid-template-columns:auto; flex:0 0 auto; padding:5px 10px}
     .rail .rt, .rail .rp, .rail-h{display:none}
@@ -565,7 +583,7 @@
 
   @media print{
     body{background:#fff; color:#000}
-    .appbar, .fstrip, .libhead, .fpath .btn, .rail, #noteDock, .calc, .toast{display:none !important}
+    .appbar, .fstrip, .libhead, .fpath .btn, .rail, .rgrip, #noteDock, .calc, .toast{display:none !important}
     .fwrap{display:block; padding:0}
   }
 </style>
@@ -693,6 +711,7 @@
   </div>
   <div class="fwrap hidden" id="fileView">
     <nav class="rail" id="rail" aria-label="Problems"></nav>
+    <div class="rgrip" id="railGrip" role="separator" aria-orientation="vertical" aria-controls="rail" aria-label="Problem list width" tabindex="0" aria-valuemin="64" aria-valuemax="440" title="Drag to resize the problem list. Double-click to reset"><i></i></div>
     <main class="fmain" id="frameMain"></main>
   </div>
 </section>
@@ -719,7 +738,7 @@
     </ul>
     <h2>An open file</h2>
     <ul>
-      <li><b>Problem rail</b> on the left: jump to the formulas or to any problem. The one you're reading is highlighted.</li>
+      <li><b>Problem rail</b> on the left: jump to the formulas or to any problem. The one you're reading is highlighted. Drag the grip on its right edge to make it narrower, so the walkthrough gets wider, or wider for long titles. Drag it all the way left to keep just the numbers; double-click the grip to put it back.</li>
       <li><b>Notes</b> on the right edge: one box per file, saved as you type. <b>Insert heading</b> adds the problem you're on, and <b>Export</b> saves the notes as a Markdown file.</li>
       <li><b>Formulas</b> on the right edge: the file’s formula bank, next to your notes.</li>
       <li><b>Calc</b> on the right edge: a calculator window you can drag anywhere, on every screen.</li>
@@ -751,6 +770,8 @@ $$ \int_0^2 c\,x^2\,dx = 1 $$</pre>
     <p><button class="btn sm" id="aiCopyHelp" type="button">Copy AI prompt</button></p>
     <h2>What's new</h2>
     <dl class="versions">
+      <dt>0.6.3 (2026-12-06)</dt>
+      <dd>The problem rail can be resized: drag the grip between it and the walkthrough (or focus the grip and use the arrow keys). Narrow it and the steps and plots get wider; drag it all the way left and only the problem numbers show. The width is remembered, and a double-click on the grip puts it back.</dd>
       <dt>0.6.2 (2026-11-16)</dt>
       <dd>Fixed: the calculator showed the word "displaystyle" in front of its typeset math.</dd>
       <dt>0.6.1 (2026-11-15)</dt>
@@ -874,7 +895,7 @@ $$ \int_0^2 c\,x^2\,dx = 1 $$</pre>
 (function(){
   "use strict";
 
-  var APP_VERSION = "0.6.2";
+  var APP_VERSION = "0.6.3";
   var NS = "trainFrame:";   // every GitHub Pages project of this user shares one origin, so namespace every key
   var UNSORTED = "Unsorted";   // the class tab for files with no class: line
   var el = function(id){ return document.getElementById(id); };
@@ -2874,14 +2895,14 @@ $$ \int_0^2 c\,x^2\,dx = 1 $$</pre>
     }
     // problem rail: the formulas, then each problem with its points (the bars fill in once steps can be revealed)
     var rail = "";
-    if (info.formulas.length) rail += '<a href="#fbank" data-id="fbank"><span class="rn">Fx</span><span class="rt">Formulas</span><span class="rp">' + info.formulas.length + '</span></a>';
+    if (info.formulas.length) rail += '<a href="#fbank" data-id="fbank" title="Formulas"><span class="rn">Fx</span><span class="rt">Formulas</span><span class="rp">' + info.formulas.length + '</span></a>';
     var secs = info.sections || [];
     if (info.problems.length || secs.length) rail += '<div class="rail-h">' + (!secs.length ? "Problems" : info.problems.length ? "Contents" : "Sections") + '</div>';
     info.problems.map(function(p){ return { p: p, line: p.line }; }).concat(secs.map(function(x){ return { s: x, line: x.line }; })).sort(function(x, y){ return x.line - y.line; }).forEach(function(e){
       var p = e.p;
-      if (!p){ rail += '<a href="#L' + e.line + '" data-line="' + e.line + '"><span class="rn">§</span><span class="rt">' + esc(e.s.title.replace(/\$/g, "")) + '</span></a>'; return; }
+      if (!p){ var st = esc(e.s.title.replace(/\$/g, "")); rail += '<a href="#L' + e.line + '" data-line="' + e.line + '" title="' + st + '"><span class="rn">§</span><span class="rt">' + st + '</span></a>'; return; }
       var pts = /^\d+(\.\d+)?$/.test(p.points) ? p.points : "";
-      rail += '<a href="#L' + p.line + '" data-line="' + p.line + '" data-p="' + esc(p.id) + '"><span class="rn">' + esc(p.label || p.id) + '</span><span class="rt">' + esc(p.short || p.title) + '</span>' +
+      rail += '<a href="#L' + p.line + '" data-line="' + p.line + '" data-p="' + esc(p.id) + '" title="' + esc((p.label || p.id) + " · " + (p.short || p.title)) + '"><span class="rn">' + esc(p.label || p.id) + '</span><span class="rt">' + esc(p.short || p.title) + '</span>' +
         '<span class="rp">' + esc(pts) + '</span><span class="bar"><i></i></span></a>';
     });
     el("rail").innerHTML = rail;
@@ -2972,6 +2993,31 @@ $$ \int_0^2 c\,x^2\,dx = 1 $$</pre>
     });
   }
   window.addEventListener("scroll", function(){ if (!spyTick) spyTick = requestAnimationFrame(function(){ spyTick = 0; spy(); }); }, { passive: true });
+
+  /* ---------- The rail's width: drag the grip between the rail and the walkthrough, or use the arrow keys on it (localStorage trainFrame:railW).
+     Under RAIL_SNAP it snaps to RAIL_SLIM, which shows only the numbers. CSS keeps the rail to 40% of the page at most, so a wide rail saved on a big screen can't squeeze the walkthrough on a small one ---------- */
+  var RAIL_DEF = 232, RAIL_MIN = 150, RAIL_MAX = 440, RAIL_SLIM = 64, RAIL_SNAP = 110;
+  var railW = RAIL_DEF, figTimer = null;
+  try { railW = +localStorage.getItem(NS + "railW") || RAIL_DEF; } catch (e){}
+  function setRailW(w, keep){
+    railW = w < RAIL_SNAP ? RAIL_SLIM : Math.round(Math.max(RAIL_MIN, Math.min(RAIL_MAX, w)));
+    el("fileView").style.setProperty("--railw", railW + "px");
+    el("rail").classList.toggle("slim", railW === RAIL_SLIM);
+    var g = el("railGrip");
+    g.setAttribute("aria-valuenow", railW);
+    g.setAttribute("aria-valuetext", railW === RAIL_SLIM ? "numbers only" : railW + " pixels");
+    if (keep){ try { localStorage.setItem(NS + "railW", String(railW)); } catch (e){} }
+  }
+  function railRoom(){   // the widest the rail can show at: 40% of the page's columns (as in the CSS), within RAIL_MAX
+    var fv = el("fileView"), cs = getComputedStyle(fv), w = fv.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+    return w > 0 ? Math.max(RAIL_MIN, Math.min(RAIL_MAX, Math.floor(w * 0.4))) : RAIL_MAX;
+  }
+  function fitFigs(later){   // plots are drawn to the column's width, so draw them again when it changes (sliders and views stay as they are)
+    clearTimeout(figTimer);
+    if (later){ figTimer = setTimeout(fitFigs, 200); return; }
+    if (!cur || SCREEN !== "class") return;
+    for (var k in FIGS) redrawFig(FIGS[k]);
+  }
 
   /* ---------- Notes: one box per file, saved as you type (as in QuizQrusher) ---------- */
   var noteTimer = null;
@@ -4197,6 +4243,36 @@ $$ \int_0^2 c\,x^2\,dx = 1 $$</pre>
     if (a.hasAttribute("data-id")){ var t = el(a.getAttribute("data-id")); if (t) t.scrollIntoView({ block: "start", behavior: reduceMotion() ? "auto" : "smooth" }); }
     else goLine(+a.getAttribute("data-line"));
   });
+  (function(){   // the rail's grip
+    var grip = el("railGrip"), drag = null;
+    grip.addEventListener("pointerdown", function(e){
+      if (e.button) return;
+      drag = { x: e.clientX, w: el("rail").getBoundingClientRect().width, max: railRoom() };
+      grip.setPointerCapture(e.pointerId); grip.classList.add("drag"); document.body.classList.add("rdrag");
+      e.preventDefault();
+    });
+    grip.addEventListener("pointermove", function(e){ if (drag) setRailW(Math.min(drag.max, drag.w + e.clientX - drag.x)); });
+    var end = function(){
+      if (!drag) return;
+      drag = null; grip.classList.remove("drag"); document.body.classList.remove("rdrag");
+      setRailW(railW, true); fitFigs();
+    };
+    grip.addEventListener("pointerup", end); grip.addEventListener("pointercancel", end);
+    grip.addEventListener("dblclick", function(){ setRailW(RAIL_DEF, true); fitFigs(); });
+    grip.addEventListener("keydown", function(e){
+      var w = Math.min(railW, railRoom()), step = e.shiftKey ? 48 : 16, k = e.key;
+      if (k === "ArrowLeft") w = w <= RAIL_MIN ? RAIL_SLIM : Math.max(RAIL_MIN, w - step);
+      else if (k === "ArrowRight") w = w === RAIL_SLIM ? RAIL_MIN : Math.min(railRoom(), w + step);
+      else if (k === "Home") w = RAIL_SLIM;
+      else if (k === "End") w = railRoom();
+      else if (k === "Enter") w = RAIL_DEF;
+      else return;
+      e.preventDefault();
+      setRailW(w, true); fitFigs(true);
+    });
+  })();
+  setRailW(railW);
+  window.addEventListener("resize", function(){ fitFigs(true); });
 
   el("noteToggle").addEventListener("click", function(){ setNotesOpen(el("notePanel").classList.contains("hidden"), true); });
   el("fxToggle").addEventListener("click", function(){ setFxOpen(el("fxPanel").classList.contains("hidden")); });

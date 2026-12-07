@@ -654,6 +654,59 @@ def run(p, shots):
     else:
         print("  skip the ELEN 304 visuals (examples-private isn't here)")
 
+    print("Rail width")
+    SIZE = lambda w: p.call("Emulation.setDeviceMetricsOverride", width=w, height=900, deviceScaleFactor=1, mobile=False)
+    SIZE(1000)   # narrow enough that the plots are held back by the column, not by their own cap
+    J("__tf.openFile('demo'); window.scrollTo(0, 0)")
+    time.sleep(0.3)
+    RW = lambda: J("Math.round(document.getElementById('rail').getBoundingClientRect().width)")
+    MW = lambda: J("Math.round(document.getElementById('frameMain').getBoundingClientRect().width)")
+    KNOB = lambda: J("(function(){ var b = document.querySelector('#railGrip i').getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height / 2]; })()")
+    SVGW = lambda: J("+document.querySelector('#frameMain .vis.live svg').getAttribute('width')")
+    SLIM = "document.getElementById('rail').classList.contains('slim')"
+    ROOM = "(function(){ var f = document.getElementById('fileView'), cs = getComputedStyle(f); return (f.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight)) * 0.4; })()"
+    r0, m0, s0 = RW(), MW(), SVGW()
+    check("the rail starts at its usual width, with a grip between it and the walkthrough", r0 == 232 and
+          J("(function(){ var g = document.getElementById('railGrip').getBoundingClientRect(), r = document.getElementById('rail').getBoundingClientRect(), m = document.getElementById('frameMain').getBoundingClientRect(); return g.width > 0 && g.left >= r.right && g.right <= m.left; })()"), r0)
+    k = KNOB()
+    p.drag(k[0], k[1], k[0] - 60, k[1])
+    check("dragging the grip left narrows the rail and widens the walkthrough by as much", RW() == r0 - 60 and MW() == m0 + 60, (RW(), MW(), m0))
+    check("the width is remembered", J("localStorage.getItem('trainFrame:railW')") == str(r0 - 60), J("localStorage.getItem('trainFrame:railW')"))
+    check("plots are drawn again to the wider column", SVGW() > s0, (s0, SVGW()))
+    k = KNOB()
+    p.drag(k[0], k[1], k[0] - 200, k[1])
+    check("dragged all the way left, only the numbers show", RW() == 64 and J(SLIM) and
+          J("getComputedStyle(document.querySelector('#rail a[data-p=P1] .rt')).display") == "none" and J("getComputedStyle(document.querySelector('#rail .rail-h')).display") == "none", RW())
+    check("the numbers aren't cut off", J("Array.from(document.querySelectorAll('#rail .rn')).every(function(e){ return e.offsetWidth && e.scrollWidth <= e.clientWidth; })"),
+          J("Array.from(document.querySelectorAll('#rail .rn')).map(function(e){ return [e.scrollWidth, e.clientWidth]; })"))
+    check("the rail's links have titles to hover", J("document.querySelector('#rail a[data-p=P1]').title").startswith("P1 · ") and J("document.querySelector('#rail a[data-id=fbank]').title") == "Formulas")
+    if shots:
+        p.shot(os.path.join(shots, "rail-slim.png"))
+    J("document.getElementById('railGrip').focus()")
+    p.key("ArrowRight", "ArrowRight", 39)
+    check("the arrow keys work on the grip too", RW() == 150 and not J(SLIM) and J("document.getElementById('railGrip').getAttribute('aria-valuenow')") == "150", RW())
+    p.key("ArrowLeft", "ArrowLeft", 37)
+    check("and step back down to the numbers", J(SLIM), RW())
+    p.key("End", "End", 35)
+    check("it goes no wider than 40% of the page", abs(RW() - J(ROOM)) <= 1, (RW(), J(ROOM)))
+    SIZE(1280)
+    J("document.getElementById('railGrip').focus()")
+    p.key("End", "End", 35)
+    wide = RW()
+    SIZE(1000)
+    time.sleep(0.1)
+    check("a wide rail from a big window gives way on a smaller one", wide == 440 and abs(RW() - J(ROOM)) <= 1, (wide, RW(), J(ROOM)))
+    J("document.getElementById('rail').classList.add('hidden')")
+    check("a file with nothing for the rail gets the whole width", J("Math.round(document.getElementById('frameMain').getBoundingClientRect().left - document.getElementById('fileView').getBoundingClientRect().left)") == 20 and
+          J("getComputedStyle(document.getElementById('railGrip')).display") == "none")
+    J("document.getElementById('rail').classList.remove('hidden')")
+    k = KNOB()
+    for t, n in (("mousePressed", 1), ("mouseReleased", 1), ("mousePressed", 2), ("mouseReleased", 2)):
+        p.call("Input.dispatchMouseEvent", type=t, x=k[0], y=k[1], button="left", clickCount=n)
+    time.sleep(0.1)
+    check("a double-click on the grip puts the rail back", RW() == 232 and J("localStorage.getItem('trainFrame:railW')") == "232", RW())
+    p.call("Emulation.clearDeviceMetricsOverride")
+
     print("Renderer fine-tuning and the hub")
     NOTES = "\n".join(["@frame {notes-test}", "title: Notes Test", "class: Demo", "kind: notes", "",
                        "@section First ideas", "Some text about $x^2$.", "",
@@ -710,6 +763,10 @@ def run(p, shots):
     J("__tf.openFile('demo')")
     time.sleep(0.3)
     check("the rail becomes a sideways strip", J("getComputedStyle(document.getElementById('rail')).flexDirection") == "row")
+    J("window.scrollTo(0, 0)")   # the rail strip is sticky, so the walkthrough slides under it once scrolled
+    check("with no grip, and the walkthrough under it", J("getComputedStyle(document.getElementById('railGrip')).display") == "none" and
+          J("document.getElementById('frameMain').getBoundingClientRect().top >= document.getElementById('rail').getBoundingClientRect().bottom"),
+          J("[getComputedStyle(document.getElementById('railGrip')).display, document.getElementById('frameMain').getBoundingClientRect().top, document.getElementById('rail').getBoundingClientRect().bottom]"))
     UNDER = "(document.querySelector('.appbar').offsetHeight + document.getElementById('fstrip').offsetHeight + document.getElementById('chead').offsetHeight) + 'px'"
     check("the rail strip sits right under the sticky bars", J("getComputedStyle(document.getElementById('rail')).top") == J(UNDER),
           (J("getComputedStyle(document.getElementById('rail')).top"), J(UNDER)))

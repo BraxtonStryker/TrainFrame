@@ -115,7 +115,13 @@ class Page:
         time.sleep(0.03)
 
     def click_el(self, selector):
-        r = self.ev("(function(){var e=document.querySelector(%s); if(!e) return null; e.scrollIntoView({block:'nearest'}); var b=e.getBoundingClientRect(); return [b.left+b.width/2, b.top+b.height/2];})()" % json.dumps(selector))
+        # the one that shows: once the page has scrolled, the tabs a person sees are the one-row bar's copies (#miniCls, #miniFiles), and the top bar's are invisible
+        alt = selector.replace("#fileTabs", "#miniFiles").replace("#clsTabs", "#miniCls")
+        r = self.ev("""(function(sel, alt){
+          var vis = function(e){ return e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden'; };
+          var all = Array.from(document.querySelectorAll(sel)), e = all.filter(vis)[0] || Array.from(document.querySelectorAll(alt)).filter(vis)[0] || all[0];
+          if (!e) return null; e.scrollIntoView({block:'nearest'}); var b = e.getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height / 2];
+        })(%s, %s)""" % (json.dumps(selector), json.dumps(alt)))
         if not r:
             raise RuntimeError("no element " + selector)
         for t in ("mousePressed", "mouseReleased"):
@@ -707,6 +713,70 @@ def run(p, shots):
     check("a double-click on the grip puts the rail back", RW() == 232 and J("localStorage.getItem('trainFrame:railW')") == "232", RW())
     p.call("Emulation.clearDeviceMetricsOverride")
 
+    print("One-row bar")
+    other = J("Object.keys(__tf.files).filter(function(k){ return k !== 'demo'; })[0]")   # a second file tab to switch to
+    J("__tf.openFile(%s); __tf.openFile('demo'); window.scrollTo(0, 0)" % json.dumps(other))
+    time.sleep(0.4)   # a scroll event, then the rail's .2s move
+    HTML = lambda c: J("document.documentElement.classList.contains('%s')" % c)
+    VIS = lambda sel: J("getComputedStyle(document.querySelector('%s')).visibility" % sel) == "visible"
+    FULL = J("document.querySelector('.appbar').offsetHeight + document.getElementById('fstrip').offsetHeight + document.getElementById('chead').offsetHeight")
+    MINI = J("document.getElementById('minibar').offsetHeight")
+    def SCROLL(y):
+        J("window.scrollTo(0, %d)" % y)
+        time.sleep(0.4)
+    DOCTOP = "Math.round(document.querySelector('#frameMain h1').getBoundingClientRect().top + window.scrollY)"
+    top0 = J(DOCTOP)
+    check("at the top, the top bar and the file strip show and the one-row bar doesn't", not HTML("compact") and VIS(".appbar") and VIS("#fstrip") and not VIS("#minibar"))
+    check("the one-row bar is one slim row", 0 < MINI <= 46 and MINI < FULL - 40, (MINI, FULL))
+    SCROLL(FULL - MINI - 2)
+    check("it doesn't show until it lines up with the bars above", not HTML("compact"), J("window.scrollY"))
+    SCROLL(FULL - MINI + 2)
+    check("then the bars fold into it", HTML("compact") and VIS("#minibar") and not VIS(".appbar") and not VIS("#fstrip"), J("window.scrollY"))
+    SCROLL(900)
+    check("folding the bars doesn't move the page", J(DOCTOP) == top0, (J(DOCTOP), top0))
+    check("it has the class and file tabs, with the current ones marked", J("document.querySelector('#miniCls .xtab.cur').textContent").startswith("Demo") and
+          J("document.querySelector('#miniFiles .xtab.cur').textContent").startswith("A Tour of TrainFrame") and J("document.querySelectorAll('#miniFiles .xtab').length") == J("document.querySelectorAll('#fileTabs .xtab').length"))
+    check("everything in it sits on one line", J("(function(){ var t = Array.from(document.querySelectorAll('#minibar .tab, #minibar .xtab')).map(function(e){ var b = e.getBoundingClientRect(); return b.top + b.height / 2; }); return Math.max.apply(null, t) - Math.min.apply(null, t); })()") <= 3)
+    check("the rail sits right under it", J("Math.round(document.getElementById('rail').getBoundingClientRect().top)") == MINI + 16, (J("document.getElementById('rail').getBoundingClientRect().top"), MINI))
+    y1 = J("Math.round(window.scrollY)")
+    p.click_el("#fileTabs [data-fpick=%s]" % json.dumps(other))
+    check("its file tabs switch files", J("__tf.cur") == other, (J("__tf.cur"), other))
+    p.click_el("#fileTabs [data-fpick=demo]")
+    time.sleep(0.2)
+    check("and coming back keeps the spot", abs(J("Math.round(window.scrollY)") - y1) <= 2 and J("__tf.cur") == "demo", (J("window.scrollY"), y1))
+    J("document.querySelector('#rail a[data-p=P2]').click()")
+    for _ in range(30):   # let the smooth scroll settle
+        y0 = J("Math.round(window.scrollY)")
+        time.sleep(0.15)
+        if J("Math.round(window.scrollY)") == y0:
+            break
+    P2 = "document.getElementById('L' + document.querySelector('#rail a[data-p=P2]').getAttribute('data-line'))"
+    check("a jump lands just under it", abs(J(P2 + ".getBoundingClientRect().top") - (MINI + 20)) <= 2, (J(P2 + ".getBoundingClientRect().top"), MINI))
+    check("hiding it while scrolling is off by default", J("__tf.settings().hideBar") is False and not HTML("barhide"))
+    J("__tf.showScreen('settings')")
+    p.click_el('[role=switch][aria-label="Hide the top bar while scrolling down"]')
+    check("Settings has the switch to hide it while scrolling", J("JSON.parse(localStorage.getItem('trainFrame:settings')).hideBar") is True)
+    J("__tf.openFile('demo')")
+    time.sleep(0.3)
+    check("after a change of view it shows", HTML("compact") and not HTML("barhide"), J("window.scrollY"))
+    y0 = J("Math.round(window.scrollY)")
+    SCROLL(y0 + 200)
+    check("with the switch on, scrolling down slides it away", HTML("barhide") and J("document.getElementById('minibar').getBoundingClientRect().bottom") <= 0,
+          J("document.getElementById('minibar').getBoundingClientRect().bottom"))
+    check("and the rail moves up to the top", J("Math.round(document.getElementById('rail').getBoundingClientRect().top)") == 16, J("document.getElementById('rail').getBoundingClientRect().top"))
+    SCROLL(y0 + 192)
+    check("a few pixels back up don't bring it back", HTML("barhide"))
+    SCROLL(y0 + 170)
+    check("scrolling up a little does", not HTML("barhide") and J("Math.round(document.getElementById('minibar').getBoundingClientRect().top)") == 0)
+    SCROLL(0)
+    check("at the top, the full bars are back", not HTML("compact") and VIS(".appbar"))
+    if shots:
+        SCROLL(900)
+        J("document.querySelector('#rail a[data-p=P1]').click()")
+        time.sleep(0.8)
+        p.shot(os.path.join(shots, "onebar.png"))
+    J("__tf.settings().hideBar = false; localStorage.setItem('trainFrame:settings', JSON.stringify(__tf.settings()))")
+
     print("Renderer fine-tuning and the hub")
     NOTES = "\n".join(["@frame {notes-test}", "title: Notes Test", "class: Demo", "kind: notes", "",
                        "@section First ideas", "Some text about $x^2$.", "",
@@ -764,6 +834,7 @@ def run(p, shots):
     time.sleep(0.3)
     check("the rail becomes a sideways strip", J("getComputedStyle(document.getElementById('rail')).flexDirection") == "row")
     J("window.scrollTo(0, 0)")   # the rail strip is sticky, so the walkthrough slides under it once scrolled
+    time.sleep(0.4)   # a scroll event, then the rail's .2s move
     check("with no grip, and the walkthrough under it", J("getComputedStyle(document.getElementById('railGrip')).display") == "none" and
           J("document.getElementById('frameMain').getBoundingClientRect().top >= document.getElementById('rail').getBoundingClientRect().bottom"),
           J("[getComputedStyle(document.getElementById('railGrip')).display, document.getElementById('frameMain').getBoundingClientRect().top, document.getElementById('rail').getBoundingClientRect().bottom]"))
@@ -771,6 +842,14 @@ def run(p, shots):
     check("the rail strip sits right under the sticky bars", J("getComputedStyle(document.getElementById('rail')).top") == J(UNDER),
           (J("getComputedStyle(document.getElementById('rail')).top"), J(UNDER)))
     check("the page doesn't scroll sideways", J("document.documentElement.scrollWidth <= window.innerWidth"), J("[document.documentElement.scrollWidth, window.innerWidth]"))
+    J("window.scrollTo(0, 900)")
+    time.sleep(0.4)
+    check("scrolled, the bars fold into one row on a phone too, with the rail strip right under it", J("document.documentElement.classList.contains('compact')") and
+          J("getComputedStyle(document.getElementById('rail')).top") == J("document.getElementById('minibar').offsetHeight + 'px'") and J("document.getElementById('minibar').offsetHeight") <= 46 and
+          J("document.getElementById('minibar').getBoundingClientRect().right <= window.innerWidth"), (J("getComputedStyle(document.getElementById('rail')).top"), J("document.getElementById('minibar').offsetHeight")))
+    if shots:
+        p.shot(os.path.join(shots, "phone-onebar.png"))
+    J("window.scrollTo(0, 0)")
     J("document.getElementById('calcBtn').click()")
     check("the calculator spans the width", J("(function(){ var b = document.getElementById('calcWin').getBoundingClientRect(); return b.left <= 9 && b.right >= window.innerWidth - 9; })()"))
     check("and fits the height, with every key reachable", J("(function(){ var b = document.getElementById('calcWin').getBoundingClientRect(), k = document.getElementById('calcKeys'); return b.top >= 0 && b.bottom <= window.innerHeight && k.scrollWidth <= k.clientWidth + 1; })()"),

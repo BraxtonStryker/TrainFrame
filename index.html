@@ -174,6 +174,26 @@
   .fstrip{position:sticky; top:var(--bar, 0px); z-index:30; background:var(--surface); border-bottom:1px solid var(--line)}
   .fstrip .xtabbar{max-width:var(--cw); margin:0 auto; padding:7px 20px}
 
+  /* ---------- The one-row bar: once you've scrolled far enough that it lines up with the bars above (barsUpdate), the top bar, the file strip and a class's
+     sections turn invisible (they keep their space, so the page never moves) and this fixed bar shows instead. Settings > Hide the top bar while scrolling down slides it away ---------- */
+  .minibar{position:fixed; top:0; left:0; right:0; z-index:40; background:var(--surface); border-bottom:1px solid var(--line); visibility:hidden; transition:transform .2s ease}
+  html.compact .minibar{visibility:visible}
+  html.compact .appbar, html.compact .fstrip, html.compact .chead{visibility:hidden}
+  html.barhide .minibar:not(:focus-within){transform:translateY(-100%)}
+  .minibar-in{display:flex; align-items:center; gap:12px; padding:0 20px}
+  .minibar .brand{font-size:calc(15px * var(--fs)); padding:8px 0; flex:none}
+  .minibar .tab{padding:9px 10px 8px}
+  .minibar .tab.icon{padding:6px 9px 5px}
+  .minibar .tab.icon svg{width:18px; height:18px}
+  .minibar .xtab-name{padding:3px 2px 3px 9px; font-size:calc(13px * var(--fs))}
+  .minibar .xtab-x{padding:2px 6px 3px}
+  .mini-sep{flex:none; width:1px; height:18px; background:var(--line-2); margin:0 2px}
+  .rail, .rgrip i{transition:top .2s ease}
+  @media (max-width:560px){   /* a phone: with files open, the one-row bar keeps Library, the file tabs and Settings */
+    .minibar .brand, .minibar .tab[data-tab="help"], .minibar.hasfiles .mini-cls, .minibar.hasfiles .mini-sep{display:none}
+    .minibar-in{padding:0 10px}
+  }
+
   /* ---------- Library home (every class), and a class: section tabs, then the open section ---------- */
   :root{--cw:calc(var(--pw) + 280px)}
   .libhead{background:var(--surface); border-bottom:1px solid var(--line)}
@@ -312,7 +332,7 @@
   .src .l.le{box-shadow:inset 3px 0 0 var(--bad); background:color-mix(in srgb, var(--bad) 7%, transparent)}
   .src .l.lw{box-shadow:inset 3px 0 0 var(--warn)}
   /* ---------- The walkthrough: formula bank, problems, steppers, refs that open in place ---------- */
-  #frameMain [id^="L"]{scroll-margin-top:calc(var(--stick, 0px) + 20px)}
+  #frameMain [id^="L"]{scroll-margin-top:calc(var(--land, 0px) + 20px)}
   #frameMain .flash{outline:2px solid var(--accent); outline-offset:3px}
   .fbank, .tfprob, .tfsec, .checklist{margin-top:30px}
   .fbank > h2, .tfsec > h2, .checklist > h2{font-size:calc(20px * var(--fs)); margin-bottom:10px}
@@ -327,7 +347,7 @@
   .fcardx.inl{margin:10px 0}
   .fcardx p, .fmain p{margin:8px 0}
   .fsheet h2{font-size:calc(16px * var(--fs)); margin:22px 2px 10px}
-  #fbank{scroll-margin-top:calc(var(--stick, 0px) + 20px)}
+  #fbank{scroll-margin-top:calc(var(--land, 0px) + 20px)}
   .dmath{overflow-x:auto; overflow-y:hidden; margin:8px 0; padding:2px 0}
   .ph{display:flex; align-items:baseline; gap:12px; border-bottom:2px solid var(--line); padding-bottom:6px; margin-bottom:12px}
   .ph h2{font-size:calc(22px * var(--fs)); flex:1}
@@ -401,7 +421,7 @@
   .src .tx{white-space:pre-wrap; word-break:break-word}
   .src .blk .tx{color:var(--accent); font-weight:700}
   .src .cm .tx{color:var(--muted)}
-  .src .prob, .src .fx{scroll-margin-top:calc(var(--stick, 0px) + 24px)}
+  .src .prob, .src .fx{scroll-margin-top:calc(var(--land, 0px) + 24px)}
   .src .prob{border-top:1px solid var(--line); margin-top:8px; padding-top:8px}
   .src .l.flash{background:var(--accent-soft)}
   @media (max-width:900px){
@@ -413,7 +433,7 @@
     .rail .rt, .rail .rp, .rail-h{display:none}
     .rail .bar{margin-top:4px}
     .fpath{margin-top:10px}
-    .src .prob, .src .fx{scroll-margin-top:calc(var(--stick, 0px) + 64px)}
+    .src .prob, .src .fx{scroll-margin-top:calc(var(--land, 0px) + 64px)}
   }
   @media (max-width:560px){
     .fpath .btn{display:none}
@@ -583,7 +603,7 @@
 
   @media print{
     body{background:#fff; color:#000}
-    .appbar, .fstrip, .libhead, .fpath .btn, .rail, .rgrip, #noteDock, .calc, .toast{display:none !important}
+    .appbar, .minibar, .fstrip, .libhead, .fpath .btn, .rail, .rgrip, #noteDock, .calc, .toast{display:none !important}
     .fwrap{display:block; padding:0}
   }
 </style>
@@ -627,6 +647,23 @@
 <body>
 
 <!-- ====== APP BAR ====== -->
+<!-- The one-row bar once you scroll down (see barsUpdate): the brand, Library, the class and file tabs (copies of the ones below), Help and Settings -->
+<div class="minibar" id="minibar">
+  <div class="minibar-in">
+    <button class="brand" type="button" data-tab="home">Train<span>Frame</span></button>
+    <nav class="tabs" aria-label="Main">
+      <button class="tab" type="button" data-tab="home">Library</button>
+      <div class="xtabbar mini-cls"><div class="xtabs" id="miniCls" role="tablist" aria-label="Open classes"></div></div>
+      <span class="mini-sep hidden" id="miniSep" aria-hidden="true"></span>
+      <div class="xtabbar"><div class="xtabs" id="miniFiles" role="tablist" aria-label="Open files"></div></div>
+      <span class="push" aria-hidden="true"></span>
+      <button class="tab" type="button" data-tab="help">Help</button>
+      <button class="tab icon" type="button" data-tab="settings" aria-label="Settings" title="Settings">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+      </button>
+    </nav>
+  </div>
+</div>
 <header class="appbar">
   <div class="appbar-in">
     <div class="brandgrp"> <!-- the down arrow opens a menu of the study apps, then Home (hosted only; hidden from disk) -->
@@ -725,6 +762,7 @@
     <ul>
       <li><b>Library</b> lists every class. Click one and it opens as a tab next to Library. Close a tab with its &times; (or a middle click); the class stays in the Library.</li>
       <li>Each class tab remembers its section and folder. The files you open get tabs in a row under the top bar, and each one remembers where you scrolled.</li>
+      <li>Once you scroll down, the top bar, the file tabs and a class’s sections fold into one slim bar with the class and file tabs, Help and Settings (on a phone: Library, the file tabs and Settings). Scroll back to the top for the full bars. <b>Settings › Hide the top bar while scrolling down</b> also slides that bar away as you read; scroll up a little and it’s back.</li>
       <li><b>Edit class</b> renames, archives or deletes a class. Renaming only changes TrainFrame: files whose <code>class:</code> line has the old name keep landing in the renamed class. Archived classes move to the bottom of the Library.</li>
     </ul>
     <h2>Your files</h2>
@@ -770,6 +808,8 @@ $$ \int_0^2 c\,x^2\,dx = 1 $$</pre>
     <p><button class="btn sm" id="aiCopyHelp" type="button">Copy AI prompt</button></p>
     <h2>What's new</h2>
     <dl class="versions">
+      <dt>0.6.4 (2026-12-06)</dt>
+      <dd>Scrolling down folds the top bar, the file tabs and a class’s sections into one slim bar, so more of the walkthrough shows. A new setting, <b>Hide the top bar while scrolling down</b> (Settings › Appearance), slides that bar away while you read and brings it back when you scroll up.</dd>
       <dt>0.6.3 (2026-12-06)</dt>
       <dd>The problem rail can be resized: drag the grip between it and the walkthrough (or focus the grip and use the arrow keys). Narrow it and the steps and plots get wider; drag it all the way left and only the problem numbers show. The width is remembered, and a double-click on the grip puts it back.</dd>
       <dt>0.6.2 (2026-11-16)</dt>
@@ -895,14 +935,14 @@ $$ \int_0^2 c\,x^2\,dx = 1 $$</pre>
 (function(){
   "use strict";
 
-  var APP_VERSION = "0.6.3";
+  var APP_VERSION = "0.6.4";
   var NS = "trainFrame:";   // every GitHub Pages project of this user shares one origin, so namespace every key
   var UNSORTED = "Unsorted";   // the class tab for files with no class: line
   var el = function(id){ return document.getElementById(id); };
 
   /* ---------- Settings: localStorage trainFrame:settings, missing keys fall back to the defaults ---------- */
   var SETTINGS_DEFAULTS = {
-    theme: "system", accent: "teal", reduceMotion: false,                  // Appearance
+    theme: "system", accent: "teal", reduceMotion: false, hideBar: false,  // Appearance
     textScale: 1, lineSpacing: 1, font: "system", pageWidth: "normal",      // Text
     checkWarn: false                                                       // Files
   };
@@ -915,6 +955,7 @@ $$ \int_0^2 c\,x^2\,dx = 1 $$</pre>
   function saveSettings(){
     try { localStorage.setItem(NS + "settings", JSON.stringify(settings)); } catch (e){}
     if (window.tfAppearance) window.tfAppearance.apply(settings);
+    barsUpdate();   // Hide the top bar while scrolling down, turned off
   }
   var settings = loadSettings();
 
@@ -1906,6 +1947,7 @@ $$ \int_0^2 c\,x^2\,dx = 1 $$</pre>
     saveTabs();
     render();
     if (pendingLine){ var n = pendingLine; pendingLine = 0; goLine(n, true, pendingReveal); } else restoreScroll();
+    barsReset();
     spy();
   }
   function addClassTab(cls){
@@ -1969,6 +2011,11 @@ $$ \int_0^2 c\,x^2\,dx = 1 $$</pre>
     el("fstrip").classList.toggle("hidden", !TABS.files.length);
     el("fileTabs").innerHTML = TABS.files.map(function(id){ return tabHtml("f", id, titleOf(FILES[id]), id === curFile()); }).join("");
     keepInView(el("fileTabs"));
+    el("miniCls").innerHTML = el("clsTabs").innerHTML;   // the one-row bar has the same tabs
+    el("miniFiles").innerHTML = el("fileTabs").innerHTML;
+    el("miniSep").classList.toggle("hidden", !TABS.classes.length || !TABS.files.length);
+    el("minibar").classList.toggle("hasfiles", TABS.files.length > 0);
+    keepInView(el("miniCls")); keepInView(el("miniFiles"));
     el("noteToggle").classList.toggle("hidden", !onFile);
     el("fxToggle").classList.toggle("hidden", !onFile);
     if (!onFile){ el("notePanel").classList.add("hidden"); el("fxPanel").classList.add("hidden"); el("noteToggle").setAttribute("aria-expanded", "false"); el("fxToggle").setAttribute("aria-expanded", "false"); }
@@ -1995,12 +2042,33 @@ $$ \int_0^2 c\,x^2\,dx = 1 $$</pre>
     box.innerHTML = TABS.classes.map(function(c){ return tabHtml("c", c, c, SCREEN === "class" && c === TABS.cur); }).join("");
     keepInView(box);
   }
-  function setStick(){   // --bar: the top bar's height; --stick: everything sticky above the page (the top bar, and a class's tabs and sections)
-    var bar = document.querySelector(".appbar").offsetHeight, st = el("fstrip").offsetHeight, h = SCREEN === "class" ? el("chead").offsetHeight : 0;
-    document.documentElement.style.setProperty("--bar", bar + "px");
-    document.documentElement.style.setProperty("--strip", st + "px");
-    document.documentElement.style.setProperty("--stick", bar + st + h + "px");
+  /* ---------- The bars at the top. --bar and --strip: where the file strip and a class's sections stick under the top bar. --stick: the height of what shows
+     at the top right now (the rail sits under it). --land: the one-row bar's height, which is what shows over a spot you jump to (the scroll margins).
+     Once the page has scrolled far enough that the one-row bar lines up with the bars above (FULL - MINI), html.compact swaps them. Nothing in the page's
+     flow changes, so the swap never moves the page and the remembered scroll spots stay exact. Settings > hideBar: html.barhide slides the one-row bar
+     away after 12px of scrolling down and brings it back after 12px of scrolling up ---------- */
+  var FULL = 0, MINI = 0, BAR = { compact: false, hidden: false, y: 0, dir: 0, from: 0, stick: 0 };
+  function setStick(){
+    var bar = document.querySelector(".appbar").offsetHeight, st = el("fstrip").offsetHeight, h = SCREEN === "class" ? el("chead").offsetHeight : 0, root = document.documentElement;
+    FULL = bar + st + h; MINI = el("minibar").offsetHeight;
+    root.style.setProperty("--bar", bar + "px");
+    root.style.setProperty("--strip", st + "px");
+    root.style.setProperty("--land", MINI + "px");
+    BAR.stick = -1;   // write --stick again
+    barsUpdate();
   }
+  function barsUpdate(){
+    var y = Math.max(0, window.scrollY), compact = y > FULL - MINI, hide = BAR.hidden, root = document.documentElement;
+    if (!compact || !settings.hideBar) hide = false;
+    else if (y > BAR.y){ if (BAR.dir !== 1){ BAR.dir = 1; BAR.from = BAR.y; } if (y - BAR.from > 12) hide = true; }
+    else if (y < BAR.y){ if (BAR.dir !== -1){ BAR.dir = -1; BAR.from = BAR.y; } if (BAR.from - y > 12) hide = false; }
+    BAR.y = y;
+    if (compact !== BAR.compact){ BAR.compact = compact; root.classList.toggle("compact", compact); }
+    if (hide !== BAR.hidden){ BAR.hidden = hide; root.classList.toggle("barhide", hide); }
+    var stick = compact ? (hide ? 0 : MINI) : FULL;
+    if (stick !== BAR.stick){ BAR.stick = stick; root.style.setProperty("--stick", stick + "px"); }
+  }
+  function barsReset(){ BAR.y = Math.max(0, window.scrollY); BAR.dir = 0; BAR.hidden = false; document.documentElement.classList.remove("barhide"); barsUpdate(); }   // after a change of view the bar shows
   function classCard(c){
     var n = filesIn(c).length, nf = foldersOf(c).filter(function(p){ return p.indexOf("/") < 0; }).length, meta = [plural(n, "file")];
     if (nf) meta.push(plural(nf, "folder"));
@@ -2980,7 +3048,7 @@ $$ \int_0^2 c\,x^2\,dx = 1 $$</pre>
   }
   function spy(){   // the problem you're reading: the last one whose heading has scrolled up past the sticky bars
     if (!cur || SCREEN !== "class") return;
-    var stick = document.querySelector(".appbar").offsetHeight + el("fstrip").offsetHeight + el("chead").offsetHeight, top = stick + (window.innerWidth <= 900 ? 60 : 40), now = null;
+    var top = BAR.stick + (window.innerWidth <= 900 ? 60 : 40), now = null;
     var heads = document.querySelectorAll("#frameMain .tfprob, #frameMain .tfsec"), line = null;
     for (var i = 0; i < heads.length; i++){ if (heads[i].getBoundingClientRect().top <= top + 4){ now = heads[i].getAttribute("data-p"); line = heads[i].id.slice(1); } else break; }
     var fx = el("fbank");
@@ -2992,7 +3060,7 @@ $$ \int_0^2 c\,x^2\,dx = 1 $$</pre>
       if (on && window.innerWidth <= 900){ var r = el("rail"), b = a.getBoundingClientRect(), n = r.getBoundingClientRect(); if (b.left < n.left || b.right > n.right) r.scrollLeft += b.left - n.left - 8; }
     });
   }
-  window.addEventListener("scroll", function(){ if (!spyTick) spyTick = requestAnimationFrame(function(){ spyTick = 0; spy(); }); }, { passive: true });
+  window.addEventListener("scroll", function(){ if (!spyTick) spyTick = requestAnimationFrame(function(){ spyTick = 0; barsUpdate(); spy(); }); }, { passive: true });
 
   /* ---------- The rail's width: drag the grip between the rail and the walkthrough, or use the arrow keys on it (localStorage trainFrame:railW).
      Under RAIL_SNAP it snaps to RAIL_SLIM, which shows only the numbers. CSS keeps the rail to 40% of the page at most, so a wide rail saved on a big screen can't squeeze the walkthrough on a small one ---------- */
@@ -3925,7 +3993,8 @@ $$ \int_0^2 c\,x^2\,dx = 1 $$</pre>
     { title: "Appearance", rows: [
       { key: "theme", label: "Theme", type: "seg", options: [["system", "Match system"], ["light", "Light"], ["dark", "Dark"]] },
       { key: "accent", label: "Accent color", type: "swatches" },
-      { key: "reduceMotion", label: "Reduce motion", desc: "Turns off animations. Your device's reduce-motion setting always applies.", type: "switch" }
+      { key: "reduceMotion", label: "Reduce motion", desc: "Turns off animations. Your device's reduce-motion setting always applies.", type: "switch" },
+      { key: "hideBar", label: "Hide the top bar while scrolling down", desc: "Once you scroll down, the tabs fold into one bar. With this on, that bar also slides away while you scroll down and comes back as soon as you scroll up.", type: "switch" }
     ]},
     { title: "Text", rows: [
       { key: "textScale", label: "Text size", type: "select", num: true, options: [[0.9, "Small"], [1, "Default"], [1.125, "Large"], [1.25, "Larger"], [1.4, "Largest"]] },
@@ -4149,6 +4218,10 @@ $$ \int_0^2 c\,x^2\,dx = 1 $$</pre>
   el("clsTabs").addEventListener("auxclick", function(e){ onTabs(e, "c"); });
   el("fileTabs").addEventListener("click", function(e){ onTabs(e, "f"); });
   el("fileTabs").addEventListener("auxclick", function(e){ onTabs(e, "f"); });
+  el("miniCls").addEventListener("click", function(e){ onTabs(e, "c"); });
+  el("miniCls").addEventListener("auxclick", function(e){ onTabs(e, "c"); });
+  el("miniFiles").addEventListener("click", function(e){ onTabs(e, "f"); });
+  el("miniFiles").addEventListener("auxclick", function(e){ onTabs(e, "f"); });
   el("clsNew").addEventListener("click", function(){ showScreen("home"); });
   el("secTabs").addEventListener("click", function(e){
     var b = e.target.closest(".stab");
@@ -4304,7 +4377,7 @@ $$ \int_0^2 c\,x^2\,dx = 1 $$</pre>
     else if (!el("notePanel").classList.contains("hidden") && el("noteDock").contains(document.activeElement)){ setNotesOpen(false); el("noteToggle").focus(); }
   });
   window.addEventListener("pagehide", function(){ if (noteTimer) saveNote(); captureScroll(); saveTabs(); });
-  if (window.ResizeObserver){ var ro = new ResizeObserver(setStick); ro.observe(el("chead")); ro.observe(el("fstrip")); ro.observe(document.querySelector(".appbar")); }
+  if (window.ResizeObserver){ var ro = new ResizeObserver(setStick); ro.observe(el("chead")); ro.observe(el("fstrip")); ro.observe(document.querySelector(".appbar")); ro.observe(el("minibar")); }
 
   /* ---------- Startup ---------- */
   el("appVersion").textContent = APP_VERSION;
@@ -4329,7 +4402,7 @@ $$ \int_0^2 c\,x^2\,dx = 1 $$</pre>
     saveTabs();
     if (Object.keys(FILES).length) needKatex();
     // an open file waits (briefly) for KaTeX, so the scroll spot is restored on the page as it will stay
-    return (SCREEN === "class" && cst(TABS.cur).file ? whenKatex(1500) : Promise.resolve()).then(function(){ started = true; render(); restoreScroll(); spy(); });
+    return (SCREEN === "class" && cst(TABS.cur).file ? whenKatex(1500) : Promise.resolve()).then(function(){ started = true; render(); restoreScroll(); barsReset(); spy(); });
   }).catch(function(e){
     var b = el("storageBanner"); b.classList.remove("hidden"); b.classList.add("bad");
     b.textContent = "Couldn’t open this browser’s storage: " + ((e && e.message) || e);

@@ -72,7 +72,7 @@ An open file:
  problem rail                        calculator: a pop-out window, draggable, on every screen
 ```
 
-The top bar and the class header stay on screen, so switching tabs never scrolls the page and every tab can keep its spot. On a phone the rail becomes a sideways strip under them (as in the ECEN 305 page), the notes tab stays on the right edge, and the calculator opens full width.
+The top bar and the class header stay on screen, so switching tabs never scrolls the page and every tab can keep its spot. Once you scroll down they fold into one slim bar, which a setting can also hide while scrolling down. On a phone the rail becomes a sideways strip under them (as in the ECEN 305 page), the notes tab stays on the right edge, and the calculator opens full width.
 
 ### Pieces
 
